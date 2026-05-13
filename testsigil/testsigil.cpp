@@ -32,21 +32,25 @@ int main()
     bool isGameOver = false;
     bool spacePressedLastFrame = false;
     int score = 0;
-    int bestScore = 0; // REKOR TERTINGGI
+    int bestScore = 0;
 
-    // 3. Variabel Burung (PENYESUAIAN VELOCITY REALISTIK)
+    // --- VARIABEL NYAWA BARU ---
+    int lives = 3;
+    float invincibilityTimer = 0; 
+
+    // 3. Variabel Burung
     float birdX = 100.0f, birdY = 300.0f;
-    float gravity = 0.1f;    // Gravitasi lebih kuat
+    float gravity = 0.29f;
     float velocity = 0.0f;
-    float jumpForce = 3.5f;   // Kekuatan lompatan disesuaikan
+    float jumpForce = 5.5f;
     int currentFrame = 0;
     float animTimer = 0;
 
     // 4. Variabel Pipa
-    float pipeX = 450.0f;      // Jangan terlalu jauh (layar cuma 400)
+    float pipeX = 500.0f;
     float pipeGap = 180.0f;
-    float pipeUpperY = 300.0f; // Mulai dari tengah agar pipa pertama tidak terlalu sulit
-    float pipeSpeed = 2.2f;
+    float pipeUpperY = 300.0f;
+    float pipeSpeed = 3.2f;
     float pipeWidth = 60.0f;
     float pipeHeight = 500.0f;
     bool passedPipe = false;
@@ -84,22 +88,36 @@ int main()
                 score++;
                 passedPipe = true;
                 slSoundPlay(pointSound);
-                // Update best score jika pecah rekor
                 if (score > bestScore) bestScore = score;
             }
 
-            // Deteksi Tabrakan
-            bool collision = false;
-            if (birdX + 18 > pipeX - pipeWidth / 2 && birdX - 18 < pipeX + pipeWidth / 2) {
-                if (birdY + 12 > pipeUpperY || birdY - 12 < pipeUpperY - pipeGap) {
-                    collision = true;
-                }
+            // --- LOGIKA TABRAKAN DENGAN SISTEM NYAWA ---
+            if (invincibilityTimer > 0) {
+                invincibilityTimer -= 0.02f; 
             }
-            if (birdY < 20 || birdY > 580) collision = true;
+            else {
+                bool hit = false;
+                // Cek pipa
+                if (birdX + 18 > pipeX - pipeWidth / 2 && birdX - 18 < pipeX + pipeWidth / 2) {
+                    if (birdY + 12 > pipeUpperY || birdY - 12 < pipeUpperY - pipeGap) {
+                        hit = true;
+                    }
+                }
+                // Cek batas layar
+                if (birdY < 20 || birdY > 580) hit = true;
 
-            if (collision) {
-                isGameOver = true;
-                slSoundPlay(dieSound);
+                if (hit) {
+                    lives--;
+                    slSoundPlay(dieSound);
+                    if (lives <= 0) {
+                        isGameOver = true;
+                    }
+                    else {
+                        // Reset posisi sedikit dan beri waktu kebal
+                        invincibilityTimer = 1.5f; 
+                        velocity = jumpForce; 
+                    }
+                }
             }
 
             animTimer += 0.1f;
@@ -114,9 +132,11 @@ int main()
                 velocity = 0;
                 pipeX = 500;
                 score = 0;
+                lives = 3; 
                 passedPipe = false;
                 isGameOver = false;
                 isGameStarted = false;
+                invincibilityTimer = 0;
             }
         }
 
@@ -129,26 +149,33 @@ int main()
         slSprite(pipeAboveTex, pipeX, pipeUpperY + (pipeHeight / 2.0f), pipeWidth, pipeHeight);
         slSprite(pipeBelowTex, pipeX, (pipeUpperY - pipeGap) - (pipeHeight / 2.0f), pipeWidth, pipeHeight);
 
+        // Efek visual saat kebal (berkedip)
+        if (invincibilityTimer > 0 && (int)(invincibilityTimer * 10) % 2 == 0) {
+            slSetForeColor(1.0, 1.0, 1.0, 0.3); // Transparan saat kedip
+        }
+        else {
+            slSetForeColor(1.0, 1.0, 1.0, 1.0);
+        }
         slSprite(birdTextures[currentFrame], birdX, birdY, 50, 50);
 
-        // --- UI SKOR TENGAH ---
+        // --- UI SKOR ---
+        slSetForeColor(1.0, 1.0, 1.0, 1.0);
         slSetFont(font, 45);
         slSetTextAlign(SL_ALIGN_CENTER);
         char scoreText[16];
         sprintf(scoreText, "%d", score);
         slText(200, 530, scoreText);
 
-        // --- UI BEST SCORE (POJOK KIRI ATAS) ---
+        // --- UI BEST SCORE & LIVES (POJOK ATAS) ---
         slSetFont(font, 18);
         slSetTextAlign(SL_ALIGN_LEFT);
-        char bestText[24];
-        sprintf(bestText, "Best: %d", bestScore);
-        slText(20, 570, bestText);
+        char infoText[64];
+        sprintf(infoText, "Best: %d   Lives: %d", bestScore, lives);
+        slText(20, 570, infoText);
 
-        // --- UI INSTRUKSI AWAL (LEBIH KECIL) ---
         if (!isGameStarted && !isGameOver) {
             slSetTextAlign(SL_ALIGN_CENTER);
-            slSetFont(font, 22); // Font diperkecil agar elegan
+            slSetFont(font, 22);
             slText(200, 200, "Tekan Spasi untuk Mulai");
         }
 
